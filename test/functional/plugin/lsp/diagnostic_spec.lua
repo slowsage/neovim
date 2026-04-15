@@ -351,6 +351,36 @@ describe('vim.lsp.diagnostic', function()
       eq('Pull Diagnostic', diags[1].message)
     end)
 
+    it('drops pull diagnostics from stopped clients', function()
+      local pull_ns_count = exec_lua(function()
+        local pull_ns = vim.lsp.diagnostic.get_namespace(client_id, true)
+
+        vim.lsp.stop_client(client_id, true)
+        vim.wait(1000, function()
+          return vim.lsp.get_client_by_id(client_id) == nil
+        end)
+
+        vim.lsp.diagnostic.on_diagnostic(nil, {
+          kind = 'full',
+          items = {
+            _G.make_error('Stale Diagnostic', 0, 0, 0, 0),
+          },
+        }, {
+          method = 'textDocument/diagnostic',
+          params = {
+            textDocument = { uri = fake_uri },
+          },
+          uri = fake_uri,
+          client_id = client_id,
+          bufnr = diagnostic_bufnr,
+        }, {})
+
+        return #vim.diagnostic.get(diagnostic_bufnr, { namespace = pull_ns })
+      end)
+
+      eq(0, pull_ns_count)
+    end)
+
     it('preserves push diagnostics when pull diagnostics are empty', function()
       local push_ns_count, pull_ns_count, all_diags_count, push_ns, pull_ns = exec_lua(function()
         vim.lsp.diagnostic.on_publish_diagnostics(nil, {

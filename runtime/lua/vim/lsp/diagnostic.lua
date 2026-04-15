@@ -274,9 +274,11 @@ end
 ---@param result lsp.DocumentDiagnosticReport
 ---@param ctx lsp.HandlerContext
 function M.on_diagnostic(error, result, ctx)
+  local client = lsp.get_client_by_id(ctx.client_id)
+
   if error ~= nil and error.code == protocol.ErrorCodes.ServerCancelled then
     if error.data == nil or error.data.retriggerRequest ~= false then
-      local client = assert(lsp.get_client_by_id(ctx.client_id))
+      assert(client)
       ---@diagnostic disable-next-line: param-type-mismatch
       client:request(ctx.method, ctx.params, nil, ctx.bufnr)
     end
@@ -284,6 +286,10 @@ function M.on_diagnostic(error, result, ctx)
   end
 
   if result == nil then
+    return
+  end
+
+  if client == nil or client:is_stopped() then
     return
   end
 
