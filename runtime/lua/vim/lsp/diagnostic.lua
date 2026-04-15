@@ -350,9 +350,14 @@ function M.get_line_diagnostics(bufnr, line_nr, opts, client_id)
 end
 
 --- Clear diagnostics from pull based clients
-local function clear(bufnr)
-  for _, namespace in pairs(client_pull_namespaces) do
-    vim.diagnostic.reset(namespace, bufnr)
+--- @param bufnr integer
+--- @param client_id integer? Only clear this client's pull namespaces; omit to clear all.
+local function clear(bufnr, client_id)
+  local prefix = client_id and (client_id .. ':') or nil
+  for key, namespace in pairs(client_pull_namespaces) do
+    if not prefix or vim.startswith(key, prefix) then
+      vim.diagnostic.reset(namespace, bufnr)
+    end
   end
 end
 
@@ -478,6 +483,8 @@ function M._enable(bufnr)
   api.nvim_create_autocmd('LspDetach', {
     buf = bufnr,
     callback = function(ev)
+      clear(bufnr, ev.data.client_id)
+
       local clients = lsp.get_clients({ bufnr = bufnr, method = 'textDocument/diagnostic' })
 
       if

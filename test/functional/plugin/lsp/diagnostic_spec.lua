@@ -434,6 +434,52 @@ describe('vim.lsp.diagnostic', function()
       neq(first_ns, second_ns)
     end)
 
+    it('clears detaching client pull diagnostics with another pull client attached', function()
+      local a_count, b_count, total_count = exec_lua(function()
+        local server_b = _G._create_server({
+          capabilities = { diagnosticProvider = {} },
+        })
+        local client_id_b = assert(vim.lsp.start({ name = 'dummy_b', cmd = server_b.cmd }))
+
+        vim.lsp.diagnostic._enable(diagnostic_bufnr)
+
+        vim.lsp.diagnostic.on_diagnostic(nil, {
+          kind = 'full',
+          items = { _G.make_error('Pull Diagnostic A', 0, 0, 0, 0) },
+        }, {
+          params = { textDocument = { uri = fake_uri } },
+          uri = fake_uri,
+          client_id = client_id,
+          bufnr = diagnostic_bufnr,
+        }, {})
+
+        vim.lsp.diagnostic.on_diagnostic(nil, {
+          kind = 'full',
+          items = { _G.make_error('Pull Diagnostic B', 1, 0, 1, 0) },
+        }, {
+          params = { textDocument = { uri = fake_uri } },
+          uri = fake_uri,
+          client_id = client_id_b,
+          bufnr = diagnostic_bufnr,
+        }, {})
+
+        vim.lsp.stop_client(client_id, true)
+        vim.wait(1000, function()
+          return vim.lsp.get_client_by_id(client_id) == nil
+        end)
+
+        local ns_a = vim.lsp.diagnostic.get_namespace(client_id, true)
+        local ns_b = vim.lsp.diagnostic.get_namespace(client_id_b, true)
+        return #vim.diagnostic.get(diagnostic_bufnr, { namespace = ns_a }),
+          #vim.diagnostic.get(diagnostic_bufnr, { namespace = ns_b }),
+          #vim.diagnostic.get(diagnostic_bufnr)
+      end)
+
+      eq(0, a_count)
+      eq(1, b_count)
+      eq(1, total_count)
+    end)
+
     it('handles multiline diagnostic ranges #33782', function()
       local diags = exec_lua(function()
         vim.lsp.diagnostic.on_diagnostic(nil, {
